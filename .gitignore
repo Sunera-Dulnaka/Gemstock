@@ -1,0 +1,27 @@
+# Build output
+target/
+bin/
+obj/
+build/
+dist/
+node_modules/
+*.class
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Local data (database files and uploaded photos/certificates)
+data/
+backend/data/
+
+# Environment and editor files
+.env
+.env.*
+!.env.example
+.idea/
+.vscode/
+*.iml
+.DS_Store
