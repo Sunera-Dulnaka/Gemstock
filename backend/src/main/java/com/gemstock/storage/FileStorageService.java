@@ -1,13 +1,12 @@
 package com.gemstock.storage;
 
+import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -29,15 +28,6 @@ public class FileStorageService {
 
     private static final Pattern SAFE_NAME = Pattern.compile("^[a-f0-9\\-]{36}\\.[a-z]{3,4}$");
 
-    /** Browsers and phones sometimes send a generic type; fall back to the file extension. */
-    private static final Map<String, String> TYPE_BY_EXTENSION = Map.ofEntries(
-            Map.entry("jpg", "image/jpeg"), Map.entry("jpeg", "image/jpeg"), Map.entry("jfif", "image/jpeg"),
-            Map.entry("png", "image/png"), Map.entry("webp", "image/webp"), Map.entry("gif", "image/gif"),
-            Map.entry("heic", "image/heic"), Map.entry("heif", "image/heif"), Map.entry("tif", "image/tiff"),
-            Map.entry("tiff", "image/tiff"), Map.entry("bmp", "image/bmp"), Map.entry("img", "image/jpeg"),
-            Map.entry("pdf", "application/pdf"), Map.entry("doc", "application/msword"),
-            Map.entry("docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"));
-
     private final Path root;
 
     public FileStorageService(StorageProperties properties) {
@@ -53,21 +43,31 @@ public class FileStorageService {
         if (file == null || file.isEmpty()) {
             throw new BadRequestException("Please choose a file to upload");
         }
-        String contentType = resolveContentType(file);
-        if (!kind.accepts(contentType)) {
-            String allowed = kind == FileKind.PHOTO ? "JPG, PNG, WEBP, GIF or HEIC" : "PDF, Word, JPG, PNG or other image";
-            throw new BadRequestException("This file type is not supported. Please upload " + allowed + ".");
-        }
         try (InputStream in = file.getInputStream()) {
-            return store(in, contentType, file.getOriginalFilename(), kind);
+            return store(in, file.getOriginalFilename(), kind);
         } catch (IOException ex) {
             throw new UncheckedIOException("Could not save file", ex);
         }
     }
 
-    public StoredFile store(InputStream in, String contentType, String originalName, FileKind kind) throws IOException {
+    /**
+     * Saves the file if its content is a format accepted for {@code kind}. The type is read
+     * from the file's first bytes, so a renamed or mislabelled file is judged by what it is.
+     */
+    public StoredFile store(InputStream in, String originalName, FileKind kind) throws IOException {
+        BufferedInputStream buffered = new BufferedInputStream(in, FileSignature.HEAD_SIZE * 2);
+        buffered.mark(FileSignature.HEAD_SIZE);
+        byte[] head = buffered.readNBytes(FileSignature.HEAD_SIZE);
+        buffered.reset();
+
+        String contentType = FileSignature.detect(head);
+        if (contentType == null || !kind.accepts(contentType)) {
+            String allowed = kind == FileKind.PHOTO ? "a JPG, PNG, WEBP, GIF or HEIC photo"
+                    : "a PDF, Word document, JPG, PNG or other image";
+            throw new BadRequestException("This file is not a supported type. Please upload " + allowed + ".");
+        }
         String storedName = UUID.randomUUID() + "." + kind.extensionFor(contentType);
-        Files.copy(in, root.resolve(storedName), StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(buffered, root.resolve(storedName), StandardCopyOption.REPLACE_EXISTING);
         String safeOriginal = originalName == null ? storedName : Path.of(originalName).getFileName().toString();
         return new StoredFile(storedName, safeOriginal, contentType);
     }
@@ -96,18 +96,5 @@ public class FileStorageService {
             throw new NotFoundException("File not found");
         }
         return root.resolve(storedName);
-    }
-
-    static String resolveContentType(MultipartFile file) {
-        String declared = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
-        if ("image/jpg".equals(declared) || "image/pjpeg".equals(declared)) {
-            return "image/jpeg";
-        }
-        if (!declared.isEmpty() && !"application/octet-stream".equals(declared)) {
-            return declared;
-        }
-        String name = file.getOriginalFilename() == null ? "" : file.getOriginalFilename().toLowerCase(Locale.ROOT);
-        int dot = name.lastIndexOf('.');
-        return dot < 0 ? declared : TYPE_BY_EXTENSION.getOrDefault(name.substring(dot + 1), declared);
     }
 }

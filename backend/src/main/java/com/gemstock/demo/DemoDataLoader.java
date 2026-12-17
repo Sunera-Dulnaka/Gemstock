@@ -149,15 +149,10 @@ public class DemoDataLoader implements ApplicationRunner {
         for (String ext : List.of("jpg", "png", "webp")) {
             Path file = Path.of(props.photosDir(), gemType + "." + ext);
             if (Files.isRegularFile(file)) {
-                String type = switch (ext) {
-                    case "png" -> "image/png";
-                    case "webp" -> "image/webp";
-                    default -> "image/jpeg";
-                };
                 try (InputStream in = Files.newInputStream(file)) {
-                    StoredFile saved = storage.store(in, type, file.getFileName().toString(), FileKind.PHOTO);
+                    StoredFile saved = storage.store(in, file.getFileName().toString(), FileKind.PHOTO);
                     stone.setPhoto(saved.storedName(), saved.contentType());
-                } catch (IOException ex) {
+                } catch (IOException | RuntimeException ex) {
                     log.warn("Could not load demo photo {}", file, ex);
                 }
                 return;

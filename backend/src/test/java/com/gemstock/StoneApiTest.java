@@ -182,7 +182,7 @@ class StoneApiTest extends ApiTestSupport {
     void photoAndCertificateUploadsAreStoredAndServed() throws Exception {
         String token = newSeller();
         long id = createStone(token, "EM-1", "emerald", "1", "100").get("id").asLong();
-        byte[] png = {(byte) 0x89, 'P', 'N', 'G', 1, 2, 3};
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13};
 
         mvc.perform(multipart("/api/stones/{id}/photo", id).file(new MockMultipartFile("file", "stone.png", "image/png", png))
                         .header("Authorization", token))
@@ -206,7 +206,8 @@ class StoneApiTest extends ApiTestSupport {
                 .andExpect(header().string("Content-Disposition", containsString("attachment")));
 
         mvc.perform(multipart("/api/stones/{id}/photo", id)
-                        .file(new MockMultipartFile("file", "virus.exe", "application/x-msdownload", png))
+                        .file(new MockMultipartFile("file", "virus.exe", "application/x-msdownload",
+                                new byte[] {'M', 'Z', (byte) 0x90, 0, 3, 0}))
                         .header("Authorization", token))
                 .andExpect(status().isBadRequest());
 
@@ -215,12 +216,41 @@ class StoneApiTest extends ApiTestSupport {
     }
 
     @Test
+    void uploadsAreCheckedByTheirContentNotTheirName() throws Exception {
+        String token = newSeller();
+        long id = createStone(token, "SP-1", "spinel", "1", "100").get("id").asLong();
+
+        // Random bytes called a PDF are refused.
+        mvc.perform(multipart("/api/stones/{id}/certificate", id)
+                        .file(new MockMultipartFile("file", "report.pdf", "application/pdf", new byte[] {1, 2, 3, 4}))
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value(containsString("PDF")));
+
+        // A real PNG saved as .img (as some cameras do) is accepted as a PNG.
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1a, '\n', 0, 0, 0, 13};
+        mvc.perform(multipart("/api/stones/{id}/photo", id)
+                        .file(new MockMultipartFile("file", "IMG_0042.img", "application/octet-stream", png))
+                        .header("Authorization", token))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/stones/{id}/photo", id).header("Authorization", token))
+                .andExpect(content().contentType("image/png"));
+
+        // A PDF is a fine certificate but not a stone photo.
+        mvc.perform(multipart("/api/stones/{id}/photo", id)
+                        .file(new MockMultipartFile("file", "photo.jpg", "image/jpeg", "%PDF-1.7".getBytes()))
+                        .header("Authorization", token))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void turningCertificateOffRemovesTheFile() throws Exception {
         String token = newSeller();
         long id = createStone(token, "C-1", "ruby", "1", "100").get("id").asLong();
         mvc.perform(multipart("/api/stones/{id}/certificate", id)
-                .file(new MockMultipartFile("file", "c.jpg", "image/jpeg", new byte[] {1, 2}))
-                .header("Authorization", token));
+                .file(new MockMultipartFile("file", "c.jpg", "image/jpeg", new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0}))
+                .header("Authorization", token))
+                .andExpect(jsonPath("$.hasCertificate").value(true));
         String body = stoneJson("C-1", "ruby", "1", "100").replace("\"certified\":true", "\"certified\":false");
         mvc.perform(put("/api/stones/{id}", id).header("Authorization", token)
                         .contentType(MediaType.APPLICATION_JSON).content(body))

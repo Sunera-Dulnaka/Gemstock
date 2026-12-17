@@ -1,0 +1,51 @@
+# The whole of Gemstock: PostgreSQL, the Java API and the web app.
+#   cp .env.example .env   (then set JWT_SECRET)
+#   docker compose up --build
+# Open http://localhost:8080
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: gemstock
+      POSTGRES_USER: gemstock
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-gemstock}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gemstock -d gemstock"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/gemstock
+      DATABASE_USER: gemstock
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD:-gemstock}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (at least 32 characters)}
+      DEMO_DATA: ${DEMO_DATA:-false}
+      DEMO_PHOTOS_DIR: /app/demo-photos
+      ELEVENLABS_API_KEY: ${ELEVENLABS_API_KEY:-}
+      ELEVENLABS_VOICE_ID: ${ELEVENLABS_VOICE_ID:-JBFqnCBsd6RMkjVDRZzb}
+    volumes:
+      - uploads:/app/data
+      - ./docs/demo-photos:/app/demo-photos:ro
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    depends_on:
+      - api
+    ports:
+      - "${WEB_PORT:-8080}:80"
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  uploads:
