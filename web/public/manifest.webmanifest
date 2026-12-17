@@ -1,0 +1,10 @@
+{
+  "name": "Gemstock",
+  "short_name": "Gemstock",
+  "description": "Type a stone code and see every detail and the price in a second.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#1d3b8b",
+  "icons": [{ "src": "/gem.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
