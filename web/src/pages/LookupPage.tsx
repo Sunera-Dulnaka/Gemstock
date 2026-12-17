@@ -25,6 +25,7 @@ export function LookupPage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLDivElement>(null);
 
   const [code, setCode] = useState("");
   const [stone, setStone] = useState<Stone | null>(null);
@@ -45,6 +46,11 @@ export function LookupPage() {
     try {
       const found = await api.lookup(typed);
       setStone(found);
+      // On a phone, close the keyboard and bring the card (and its price) onto the screen.
+      if (window.matchMedia?.("(max-width: 640px)").matches) {
+        inputRef.current?.blur();
+        requestAnimationFrame(() => resultRef.current?.scrollIntoView?.({ behavior: "smooth", block: "start" }));
+      }
       setCode(found.code);
       setRecent((list) => {
         const next = [found.code, ...list.filter((c) => c !== found.code)].slice(0, 8);
@@ -179,7 +185,11 @@ export function LookupPage() {
         </div>
       )}
 
-      {stone && <StoneCard stone={stone} onChange={setStone} />}
+      {stone && (
+        <div ref={resultRef} className="lookup-result">
+          <StoneCard stone={stone} onChange={setStone} />
+        </div>
+      )}
 
       {!stone && !missing && !error && (
         <div className="lookup-idle">
