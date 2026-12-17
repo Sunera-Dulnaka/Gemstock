@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gemstock-tools"
+version = "1.0.0"
+description = "Import gem sellers' Excel sheets into Gemstock, and print stock reports"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "openpyxl>=3.1",
+    "requests>=2.31",
+    "reportlab>=4.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "responses>=0.25"]
+
+[project.scripts]
+gemstock = "gemstock_tools.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["gemstock_tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
