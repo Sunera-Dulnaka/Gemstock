@@ -8,6 +8,10 @@ appears at once: price, weight, clarity, origin, certificate and photo.
 
 ![Looking up stone BS-0001: the card shows the price, specs and GRS certificate](docs/screenshots/lookup-result.png)
 
+**New here? [See the 12-slide presentation](docs/presentation/Gemstock.pdf)** for the problem, how it works
+(including the QR code method) and the languages behind it. Also as
+[PowerPoint](docs/presentation/Gemstock.pptx).
+
 ## The problem
 
 Gem sellers carry hundreds of stones to shows, each in a paper or box with a code. Their records
@@ -167,5 +171,5 @@ web/              React app: lookup, inventory, add/edit stone, account
 tools/importer/   Python: Excel/CSV import, PDF and Excel reports
 tools/labels/     C#: QR sticker sheets
 tools/pocket/     C++: offline lookup from the CSV export
-docs/             Architecture notes, screenshots, demo photos
+docs/             Architecture notes, screenshots, demo photos, presentation
 ```
