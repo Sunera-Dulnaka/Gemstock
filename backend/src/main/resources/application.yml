@@ -1,0 +1,53 @@
+server:
+  port: ${PORT:8080}
+  error:
+    include-message: always
+
+spring:
+  application:
+    name: gemstock-api
+  datasource:
+    # Zero-setup default: an H2 file database in ./data. Set DATABASE_URL etc. for PostgreSQL.
+    url: ${DATABASE_URL:jdbc:h2:file:./data/gemstock;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH}
+    username: ${DATABASE_USER:sa}
+    password: ${DATABASE_PASSWORD:}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: none
+    properties:
+      hibernate.jdbc.time_zone: UTC
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      max-file-size: 15MB
+      max-request-size: 32MB
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+gemstock:
+  jwt:
+    # Override in production with a long random value (at least 32 characters).
+    secret: ${JWT_SECRET:change-me-in-production-please-use-a-long-random-secret}
+    ttl-hours: ${JWT_TTL_HOURS:168}
+  storage:
+    dir: ${STORAGE_DIR:./data/uploads}
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173,http://localhost:4173,http://localhost:3000}
+  demo:
+    enabled: ${DEMO_DATA:false}
+    photos-dir: ${DEMO_PHOTOS_DIR:../docs/demo-photos}
+  elevenlabs:
+    api-key: ${ELEVENLABS_API_KEY:}
+    voice-id: ${ELEVENLABS_VOICE_ID:JBFqnCBsd6RMkjVDRZzb}
+    model-id: ${ELEVENLABS_MODEL_ID:eleven_multilingual_v2}
+    base-url: ${ELEVENLABS_BASE_URL:https://api.elevenlabs.io}
